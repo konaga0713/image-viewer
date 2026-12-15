@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use crate::plugin::PluginManager;
 use crate::image_cache::ImageCache;
+use crate::app_thumbnail::ThumbnailState;
 
 use super::SubWindow;
 
@@ -19,7 +20,7 @@ impl SubWindow {
     // ctrl + s 画像保存
     // ============================================================
 
-    pub fn handle_keyboard(&mut self, ctx: &egui::Context, plugin_mgr: &Arc<PluginManager>, image_cache: &mut ImageCache,) {
+    pub fn handle_keyboard(&mut self, ctx: &egui::Context, plugin_mgr: &Arc<PluginManager>, image_cache: &mut ImageCache, thumbnail: &mut ThumbnailState,) {
 
         let ctrl = ctx.input(|i| i.modifiers.ctrl);
         let right = ctx.input(|i| i.key_pressed(egui::Key::ArrowRight));
@@ -61,7 +62,7 @@ impl SubWindow {
         if ctrl && ctx.input(|i| i.key_pressed(egui::Key::S)) {
             // println!("ctrl + s pressed");
 
-            self.request_save();
+            self.request_save(image_cache, thumbnail, ctx);
         }
     }
 

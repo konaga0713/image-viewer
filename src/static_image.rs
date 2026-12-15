@@ -64,9 +64,19 @@ impl ImageContent for StaticImage {
     }
     
     fn save(&self, path: &Path) -> Result<(), String> {
-        self.display_image
-            .save(path)
-            .map_err(|e| e.to_string())
+        let format = image::ImageFormat::from_path(path)
+            .map_err(|e| e.to_string())?;
+
+        if format == image::ImageFormat::Jpeg {
+            image::DynamicImage::ImageRgba8(self.display_image.clone())
+                .to_rgb8()
+                .save_with_format(path, format)
+                .map_err(|e| e.to_string())
+        } else {
+            self.display_image
+                .save_with_format(path, format)
+                .map_err(|e| e.to_string())
+        }
     }
 
 

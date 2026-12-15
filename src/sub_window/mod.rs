@@ -37,6 +37,7 @@ pub struct SubWindow {
     pub loading: bool,
     pub keep_window_reposition: bool,
     pub show_save_confirm: bool,          /// 保存確認ダイアログ
+    pub save_result_message: Option<String>, /// 保存結果ダイアログ
     pub animation_next_frame_time: Option<std::time::Instant>,
     pub resize_pending: bool,
     // スレッド間通信用チャンネル
@@ -77,6 +78,7 @@ impl SubWindow {
             loading: false,
             keep_window_reposition: false,
             show_save_confirm: false,
+            save_result_message: None,
             animation_next_frame_time: None,
             resize_pending: false,
             tx,

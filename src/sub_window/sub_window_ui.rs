@@ -4,6 +4,7 @@ use std::sync::Arc;
 use crate::plugin::PluginManager;
 use crate::image_property::ImageProperty;
 use crate::image_cache::ImageCache;
+use crate::app_thumbnail::ThumbnailState;
 
 use super::SubWindow;
 
@@ -13,7 +14,8 @@ impl SubWindow {
         &mut self, 
         ui: &mut egui::Ui,
         plugin_mgr: &Arc<crate::plugin::PluginManager>,
-        image_cache: &mut ImageCache,     
+        image_cache: &mut ImageCache,
+        thumbnail: &mut ThumbnailState,
     )  {
         let ctx = ui.ctx().clone();
         // 画像読込結果
@@ -25,10 +27,10 @@ impl SubWindow {
         }
 
         // キーボード操作
-        self.handle_keyboard(&ctx, plugin_mgr, image_cache);
+        self.handle_keyboard(&ctx, plugin_mgr, image_cache, thumbnail);
 
         // 上部メニュー
-        self.show_top_panel(ui, &ctx, plugin_mgr, image_cache);
+        self.show_top_panel(ui, &ctx, plugin_mgr, image_cache, thumbnail);
 
         // 画像表示
         self.show_image_area(ui, &ctx);
@@ -37,14 +39,15 @@ impl SubWindow {
         self.show_property(&ctx);
 
         // 保存確認
-        self.show_save_confirm(&ctx);
+        self.show_save_confirm(&ctx, image_cache, thumbnail);
+        self.show_save_result(&ctx);
         
     }
 
     // ------------------------------------------------------------
     // TOP画面
     // ------------------------------------------------------------
-    fn show_top_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, plugin_mgr: &Arc<PluginManager>, image_cache: &mut ImageCache) {
+    fn show_top_panel(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, plugin_mgr: &Arc<PluginManager>, image_cache: &mut ImageCache, thumbnail: &mut ThumbnailState) {
         egui::Panel::top("sub_top_panel").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.checkbox(&mut self.fit_to_screen, "画面に合わせて自動縮小");
@@ -56,14 +59,14 @@ impl SubWindow {
                     ui.label("Loading...");
                 }    
             });
-            self.show_image_menu(ui, ctx, plugin_mgr, image_cache);
+            self.show_image_menu(ui, ctx, plugin_mgr, image_cache, thumbnail);
         });
     }
 
     // ------------------------------------------------------------
     // メニュー画面
     // ------------------------------------------------------------
-    fn show_image_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, plugin_mgr: &Arc<PluginManager>, image_cache: &mut ImageCache) {
+    fn show_image_menu(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, plugin_mgr: &Arc<PluginManager>, image_cache: &mut ImageCache, thumbnail: &mut ThumbnailState) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("画像", |ui| {
                 if ui.button("左回転 ctrl + ←").clicked() {
@@ -90,7 +93,7 @@ impl SubWindow {
                 if ui.button("画像保存 ctrl + s").clicked() {
                     // println!("画像保存");
 
-                    self.request_save();
+                    self.request_save(image_cache, thumbnail, ctx);
                     ui.close();
                 }
 

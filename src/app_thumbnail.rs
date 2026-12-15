@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, atomic::{AtomicU64, Ordering}};
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -36,6 +36,7 @@ pub struct ThumbnailState {
     pub rx: Receiver<ThumbnailResult>,
     pub loading: HashSet<PathBuf>,
     pub failed:  HashSet<PathBuf>,
+    pub replaced_paths: HashSet<PathBuf>,
     pub generation: u64,
     pub current_generation: Arc<AtomicU64>,
     pub cache: ImageCache,
@@ -98,6 +99,7 @@ impl ThumbnailState {
             rx,
             loading: HashSet::new(),
             failed: HashSet::new(),
+            replaced_paths: HashSet::new(),
             generation: 0,
             current_generation,
             cache: ImageCache::new(DEFAULT_CAPACITY),
@@ -105,6 +107,23 @@ impl ThumbnailState {
         }
     }
 
+    /// 保存後の画像からサムネイルキャッシュと表示テクスチャを更新する。
+    pub fn update_thumbnail(&mut self, path: &Path, image: &image::RgbaImage, ctx: &egui::Context) {
+        let thumbnail = create_thumbnail(image);
+        self.cache.insert(path.to_path_buf(), thumbnail.clone());
+
+        let size = [thumbnail.width() as usize, thumbnail.height() as usize];
+        let color_image = egui::ColorImage::from_rgba_unmultiplied(size, thumbnail.as_raw());
+        let texture = ctx.load_texture(
+            format!("thumbnail: {}", path.display()),
+            color_image,
+            egui::TextureOptions::LINEAR,
+        );
+        self.textures.insert(path.to_path_buf(), texture);
+        self.loading.remove(path);
+        self.failed.remove(path);
+        self.replaced_paths.insert(path.to_path_buf());
+    }
     pub fn update_results(&mut self, ctx: &egui::Context) {
 
         for _ in 0..MAX_RESULTS_PER_FRAME {
@@ -117,6 +136,9 @@ impl ThumbnailState {
             }
             
             self.loading.remove(&result.path);
+            if self.replaced_paths.remove(&result.path) {
+                continue;
+            }
 
             match result.image {
                 Ok(rgba)=> {

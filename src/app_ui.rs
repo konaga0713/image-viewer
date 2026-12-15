@@ -39,6 +39,9 @@ impl eframe::App for MyApp {
 
 impl MyApp {
     fn show_sub_windows(&mut self, ctx: &egui::Context) {
+        let plugin_mgr = &self.plugin_mgr;
+        let image_cache = &mut self.image_cache;
+        let thumbnail = &mut self.thumbnail;
 
         self.sub_windows.retain_mut(|sub_win| {
             let mut keep_open = true;
@@ -65,7 +68,7 @@ impl MyApp {
                         if class == egui::ViewportClass::EmbeddedWindow {
                             return;
                         }
-                        sub_win.ui(sub_ui, &self.plugin_mgr, &mut self.image_cache);
+                        sub_win.ui(sub_ui, plugin_mgr, image_cache, thumbnail);
                         if sub_ui.ctx().input(|i| i.viewport().close_requested()) {
                             keep_open = false;
                         }
@@ -83,8 +86,9 @@ impl MyApp {
                 .show(ctx, |ui| {
                     sub_win.ui(
                         ui,
-                        &self.plugin_mgr,
-                        &mut self.image_cache,
+                        plugin_mgr,
+                        image_cache,
+                        thumbnail,
                     );
                 });
             }
