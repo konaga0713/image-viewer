@@ -35,7 +35,7 @@ pub struct SubWindow {
     pub image: Option<Box<dyn ImageContent>>,
     pub original_image_size: Option<egui::Vec2>,
     pub loading: bool,
-    pub keep_window_reposition: bool,
+    pub initial_position_set: bool,
     pub show_save_confirm: bool,          /// 保存確認ダイアログ
     pub save_result_message: Option<String>, /// 保存結果ダイアログ
     pub animation_next_frame_time: Option<std::time::Instant>,
@@ -76,7 +76,7 @@ impl SubWindow {
             original_image_size: None,
             show_property: false,
             loading: false,
-            keep_window_reposition: false,
+            initial_position_set: false,
             show_save_confirm: false,
             save_result_message: None,
             animation_next_frame_time: None,

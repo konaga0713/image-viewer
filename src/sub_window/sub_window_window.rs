@@ -22,6 +22,71 @@ use windows_sys::Win32::Graphics::Gdi::{
 };
 
 impl SubWindow {
+    /// 初回表示時にX座標を保ったまま、ウィンドウ上端を画面上端に合わせる。
+    pub(crate) fn position_window_at_screen_top(&mut self, ctx: &egui::Context) -> bool {
+        if self.initial_position_set {
+            return false;
+        }
+
+        let Some(outer_rect) = ctx.input(|i| i.viewport().outer_rect) else {
+            return false;
+        };
+        let Some(screen_rect) = Self::get_monitor_screen_rect(ctx) else {
+            return false;
+        };
+
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(
+            egui::pos2(outer_rect.min.x, screen_rect.min.y),
+        ));
+        self.initial_position_set = true;
+        true
+    }
+
+    /// 現在ウィンドウがあるモニターの画面全体の領域を取得する。
+    fn get_monitor_screen_rect(ctx: &egui::Context) -> Option<egui::Rect> {
+        let (outer_rect, monitor_size, scale) = ctx.input(|i| {
+            let viewport = i.viewport();
+            (
+                viewport.outer_rect,
+                viewport.monitor_size,
+                viewport.native_pixels_per_point.unwrap_or(1.0),
+            )
+        });
+        let outer_rect = outer_rect?;
+
+        #[cfg(target_os = "windows")]
+        {
+            let point = POINT {
+                x: (outer_rect.min.x * scale).round() as i32,
+                y: (outer_rect.min.y * scale).round() as i32,
+            };
+            let hmonitor = unsafe { MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST) };
+            if hmonitor == std::ptr::null_mut() {
+                return None;
+            }
+
+            let mut monitor_info: MONITORINFO = unsafe { std::mem::zeroed() };
+            monitor_info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+            let result = unsafe {
+                GetMonitorInfoW(hmonitor, &mut monitor_info as *mut MONITORINFO)
+            };
+            if result == 0 {
+                return None;
+            }
+
+            let monitor = monitor_info.rcMonitor;
+            Some(egui::Rect::from_min_max(
+                egui::pos2(monitor.left as f32 / scale, monitor.top as f32 / scale),
+                egui::pos2(monitor.right as f32 / scale, monitor.bottom as f32 / scale),
+            ))
+        }
+
+        #[cfg(not(target_os = "windows"))]
+        {
+            let monitor_size = monitor_size?;
+            Some(egui::Rect::from_min_size(egui::Pos2::ZERO, monitor_size))
+        }
+    }
     /// サブウィンドウのサイズを、現在のズーム率に合わせて変更する。
     /// ただし、タスクバー等を除いた使用可能領域を超えて表示可能
     pub (crate) fn resize_window_for_zoom(&self, ctx: &egui::Context) {
@@ -71,13 +136,10 @@ impl SubWindow {
             (outer_rect.height() - inner_size.y).max(0.0),
         );
 
-        // 現在のサブウィンドウ位置
+        // 現在位置を保ったまま、そこから使える作業領域に合わせる。
         let position = outer_rect.min;
-        // タスクバーを除いた使用可能領域から
-        // 現在位置より右・下に残っている領域を取得
         let available_outer_width = (work_rect.max.x - position.x).max(0.0);
         let available_outer_height = (work_rect.max.y - position.y).max(0.0);
-
         // 拡大率を適用した目標の画像サイズ
         let scaled_image_size = original_size * self.zoom_scale;
 

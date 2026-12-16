@@ -18,10 +18,11 @@ impl SubWindow {
         thumbnail: &mut ThumbnailState,
     )  {
         let ctx = ui.ctx().clone();
+        let initial_position_changed = self.position_window_at_screen_top(&ctx);
         // 画像読込結果
         self.process_image_loading(&ctx, image_cache);
 
-        if self.resize_pending {
+        if self.resize_pending && self.initial_position_set && !initial_position_changed {
             self.resize_pending = false;
             self.resize_window_to_image(&ctx);
         }
