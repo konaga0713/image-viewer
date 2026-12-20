@@ -16,13 +16,28 @@ pub fn load(path: &Path, mode: LoadMode,) -> Result<image::RgbaImage, String> {
     match mode {
         LoadMode::Thumbnail { max_width, max_height } => {
             // println!("[THUMBNAIL] load_scaled_from_data");
-            load_scaled_from_data(&data, max_width, max_height)
+            load_thumbnail_from_data(&data, max_width, max_height)
         }
         LoadMode::Full => {
             // println!("[MAIN IMAGE] load_full: {}", path.display());
             load_full(&data)
         }
     }        
+}
+
+// TurboJPEGで読めないJPEGはimageクレートで復号して縮小する。
+fn load_thumbnail_from_data(
+    data: &[u8],
+    max_width: u32,
+    max_height: u32,
+) -> Result<image::RgbaImage, String> {
+    load_scaled_from_data(data, max_width, max_height).or_else(|turbo_error| {
+        image::load_from_memory(data)
+            .map(|image| resize_to_fit(&image.to_rgba8(), max_width, max_height))
+            .map_err(|image_error| {
+                format!("JPEG復号失敗（TurboJPEG: {turbo_error} / image: {image_error}）")
+            })
+    })
 }
 
 // JPEG読み込み
@@ -128,7 +143,7 @@ pub fn load_scaled(path: &Path, max_width: u32, max_height: u32
     let data = std::fs::read(path)
         .map_err(|e| format!("JPEG読み込み失敗: {}", e))?;
 
-    load_scaled_from_data (&data, max_width, max_height)    
+    load_thumbnail_from_data(&data, max_width, max_height)
 }
 
 // 通常画像読み込み

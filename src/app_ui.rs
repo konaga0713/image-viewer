@@ -256,24 +256,8 @@ impl MyApp {
                         self.open_image(&path, ctx);
                         ui.close();
                     }
-                    if ui.button("プログラムから開く").clicked() {
-                        #[cfg(target_os = "windows")]
-                        {
-                            if let Err(err) = crate::windows_shell::open_with(path) {
-                                eprintln!("[OPEN_WITH] error: {}", err);
-                            }
-                        }
-                        #[cfg(target_os = "linux")]
-                        {
-                            use std::process::Command;
-                            if let Err(err) = Command::new("xdg-open")
-                                .arg(path)
-                                .spawn()
-                                {
-                                    eprintln!("[OPEN_WITH] error: {}", err);
-                                }
-                        }
-
+                    if ui.button("ほかのプログラムで開く").clicked() {
+                        Self::open_with_program(path);
                         ui.close();
                     }
                     ui.separator();
@@ -300,14 +284,18 @@ impl MyApp {
                 );
             } else {
                 // 読み込み失敗
-                ui.allocate_ui(
-                    THUMBNAIL_FRAME_SIZE,
-                    |ui| {
-                        ui.centered_and_justified(|ui| {
-                            ui.label("読込失敗");
-                        });
-                    },
-                );
+                let response = ui.allocate_ui(THUMBNAIL_FRAME_SIZE, |ui| {
+                    ui.centered_and_justified(|ui| {
+                        ui.label("読込失敗");
+                    });
+                }).response;
+                let response = ui.interact(response.rect, response.id, egui::Sense::click());
+                response.context_menu(|ui| {
+                    if ui.button("ほかのプログラムで開く").clicked() {
+                        Self::open_with_program(path);
+                        ui.close();
+                    }
+                });
                 Self::show_thumbnail_filename(ui, path);
             }
         });
@@ -321,6 +309,18 @@ impl MyApp {
             })
             .cloned()
             .collect()
+    }
+
+    fn open_with_program(path: &std::path::Path) {
+        #[cfg(target_os = "windows")]
+        if let Err(err) = crate::windows_shell::open_with(path) {
+            eprintln!("[OPEN_WITH] error: {err}");
+        }
+
+        #[cfg(target_os = "linux")]
+        if let Err(err) = std::process::Command::new("xdg-open").arg(path).spawn() {
+            eprintln!("[OPEN_WITH] error: {err}");
+        }
     }
 
     fn show_thumbnail_filename(ui: &mut egui::Ui, path: &PathBuf) {
