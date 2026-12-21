@@ -283,16 +283,24 @@ impl MyApp {
                     },
                 );
             } else {
-                // 読み込み失敗
-                let response = ui.allocate_ui(THUMBNAIL_FRAME_SIZE, |ui| {
-                    ui.centered_and_justified(|ui| {
-                        ui.label("読込失敗");
-                    });
-                }).response;
-                let response = ui.interact(response.rect, response.id, egui::Sense::click());
+                // 失敗枠そのものにクリック領域を割り当てる。
+                let (rect, response) = ui.allocate_exact_size(THUMBNAIL_FRAME_SIZE, egui::Sense::click());
+                ui.painter().text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    "読込失敗",
+                    egui::TextStyle::Body.resolve(ui.style()),
+                    ui.visuals().text_color(),
+                );
                 response.context_menu(|ui| {
                     if ui.button("ほかのプログラムで開く").clicked() {
                         Self::open_with_program(path);
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("プロパティ").clicked() {
+                        self.property_path = Some(path.clone());
+                        self.show_property = true;
                         ui.close();
                     }
                 });
