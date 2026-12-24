@@ -97,11 +97,7 @@ impl SubWindow {
     }
 
     fn is_gif(&self) -> bool {
-        self.current_path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .map(|ext| ext.eq_ignore_ascii_case("gif"))
-            .unwrap_or(false)
+        crate::image_format::detect(&self.current_path) == Some(image::ImageFormat::Gif)
     }
 
     // ============================================================

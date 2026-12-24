@@ -12,6 +12,7 @@ mod gif_animation;
 mod gif_worker;
 mod image_cache;
 mod image_content;
+mod image_format;
 mod image_operation;
 mod image_property;
 mod jpeg_loader;

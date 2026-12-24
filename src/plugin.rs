@@ -87,11 +87,12 @@ impl PluginManager {
 
     /// 拡張子に応じたデコードを試行
     pub fn can_decode(&self, path: &Path) -> bool {
-        let ext = path
-            .extension()
-            .and_then(|s| s.to_str())
+        let format = crate::image_format::detect(path);
+        let ext = format
+            .and_then(|format| format.extensions_str().first().copied())
+            .or_else(|| path.extension().and_then(|s| s.to_str()))
             .unwrap_or("")
-            .to_lowercase();
+            .to_ascii_lowercase();
 
         self.plugins.iter().any(|plugin| {
             plugin.supported_extensions().contains(&ext.as_str())
@@ -100,7 +101,7 @@ impl PluginManager {
             "avif" | "bmp" | "dds" | "exr" | "farbfeld" | "gif" | "hdr"
                 | "ico" | "jpeg" | "jpg" | "png" | "pnm" | "qoi" | "tga"
                 | "tif" | "tiff" | "webp"
-        )
+        ) || crate::image_format::detect(path).is_some()
     }
 
     /// 画像を ImageContent としてデコード
@@ -114,14 +115,15 @@ impl PluginManager {
                 .map_err(|e| e.to_string());
         }
 
-        let ext = path
-            .extension()
-            .and_then(|s| s.to_str())
+        let format = crate::image_format::detect(path);
+        let ext = format
+            .and_then(|format| format.extensions_str().first().copied())
+            .or_else(|| path.extension().and_then(|s| s.to_str()))
             .unwrap_or("")
-            .to_lowercase();
+            .to_ascii_lowercase();
 
         // 2. WebPは image-webp でデコード
-        if ext == "webp" {
+        if format == Some(image::ImageFormat::WebP) {
             return WebpAnimation::load(path)
                 .map(|image| Box::new(image) as Box<dyn ImageContent>)
                 .map_err(|e| e.to_string());
@@ -155,8 +157,11 @@ impl PluginManager {
         }
         
         // 5. プラグインになければ標準の image クレートで試行 (JPG, PNG など)
-        let image = image::open(path)
-            .map_err(|e| e.to_string())?;
+        let mut reader = image::io::Reader::open(path).map_err(|e| e.to_string())?;
+        if let Some(format) = format {
+            reader.set_format(format);
+        }
+        let image = reader.decode().map_err(|e| e.to_string())?;
 
         Ok(Box::new(StaticImage::new(image)))
     }

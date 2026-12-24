@@ -48,7 +48,12 @@ impl ImageProperty {
             .unwrap_or_else(||  "不明".to_string());
 
         // image information
-        let image_info = image::open(image_path).ok();
+        let format = crate::image_format::detect(image_path);
+        let image_info = format.and_then(|format| {
+            let mut reader = image::io::Reader::open(image_path).ok()?;
+            reader.set_format(format);
+            reader.decode().ok()
+        });
         let (width, height, color_depth) = 
             if let Some(ref img) = image_info {
                 let width = img.width();
@@ -72,10 +77,9 @@ impl ImageProperty {
             };    
 
             // image_type
-            let image_type =image_path
-                .extension()
-                .and_then(|ext| ext.to_str())
-                .map(|ext| match ext.to_lowercase().as_str(){
+            let image_type = format
+                .and_then(|format| format.extensions_str().first().copied())
+                .map(|ext| match ext {
                     "jpg" | "jpeg" => "JPEG",
                     "png" => "PNG",
                     "gif" => "GIF",

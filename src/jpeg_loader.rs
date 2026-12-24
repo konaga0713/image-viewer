@@ -230,11 +230,5 @@ let start = std::time::Instant::now();
 } 
 
 pub fn is_jpeg(path: &Path) -> bool {
-    matches!(
-        path.extension()
-            .and_then(|ext| ext.to_str())
-            .map(|ext| ext.to_ascii_lowercase())
-            .as_deref(),
-        Some("jpg") | Some("jpeg")
-    )
+    crate::image_format::detect(path) == Some(image::ImageFormat::Jpeg)
 }
